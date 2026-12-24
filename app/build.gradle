@@ -1,0 +1,15 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+android {
+    namespace 'ru.kstovo.clockwidget'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'ru.kstovo.clockwidget'
+        minSdk 23
+        targetSdk 32
+        versionCode 3
+        versionName '2.1'
+    }
+}
