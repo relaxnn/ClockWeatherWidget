@@ -77,6 +77,22 @@ class MainActivity : Activity() {
         heading("Что показывать")
         check("Часы", Prefs.CLOCK, true)
         check("Дата", Prefs.DATE, true)
+        heading("Формат даты")
+
+val dateFormats = listOf(
+    "24.12.2026",
+    "24 декабря 2026",
+    "Четверг, 24 декабря",
+    "Четверг, 24 декабря 2026 г.",
+    "24-12-2026"
+)
+
+val savedFormat = p.getInt(Prefs.DATE_FORMAT, 1).coerceIn(0, 4)
+
+spinner("Выберите формат даты", dateFormats, savedFormat) {
+    p.edit().putInt(Prefs.DATE_FORMAT, it).apply()
+    refreshOverlay()
+}
         check("Температура и погода", Prefs.WEATHER, true)
 
         heading("Город для погоды")
