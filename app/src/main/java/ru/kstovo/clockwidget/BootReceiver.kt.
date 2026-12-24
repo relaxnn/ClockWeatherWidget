@@ -23,7 +23,8 @@ class BootReceiver : BroadcastReceiver() {
                 context.startService(serviceIntent)
             }
         } catch (_: Exception) {
-            // Если Android запретит запуск, приложение не завершится с ошибкой.
+            // Если система запрещает автозапуск,
+            // приложение не завершится с ошибкой.
         }
     }
 }
