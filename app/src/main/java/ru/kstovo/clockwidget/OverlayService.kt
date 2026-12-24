@@ -1,5 +1,6 @@
 
 
+
 package ru.kstovo.clockwidget
 
 import android.app.Service
@@ -34,9 +35,63 @@ class OverlayService : Service() {
     @Volatile
     private var temperature = "…"
 
-    private val timeFmt = SimpleDateFormat("HH:mm", Locale("ru", "RU")).apply {
-        timeZone = TimeZone.getTimeZone("Europe/Moscow")
+    private fun language(): String =
+        Prefs.get(this).getString(Prefs.LANGUAGE, "ru") ?: "ru"
+
+    private fun locale(): Locale = when (language()) {
+        "en" -> Locale.ENGLISH
+        "nl" -> Locale("nl", "NL")
+        "de" -> Locale.GERMAN
+        "fr" -> Locale.FRENCH
+        "es" -> Locale("es", "ES")
+        "uk" -> Locale("uk", "UA")
+        else -> Locale("ru", "RU")
     }
+
+    private fun message(key: String): String {
+        return when (language()) {
+            "en" -> when (key) {
+                "no_city" -> "No city selected"
+                "no_data" -> "No data"
+                else -> "No weather data"
+            }
+            "nl" -> when (key) {
+                "no_city" -> "Geen stad gekozen"
+                "no_data" -> "Geen gegevens"
+                else -> "Geen weergegevens"
+            }
+            "de" -> when (key) {
+                "no_city" -> "Keine Stadt ausgewählt"
+                "no_data" -> "Keine Daten"
+                else -> "Keine Wetterdaten"
+            }
+            "fr" -> when (key) {
+                "no_city" -> "Aucune ville choisie"
+                "no_data" -> "Aucune donnée"
+                else -> "Aucune donnée météo"
+            }
+            "es" -> when (key) {
+                "no_city" -> "Ninguna ciudad seleccionada"
+                "no_data" -> "Sin datos"
+                else -> "Sin datos meteorológicos"
+            }
+            "uk" -> when (key) {
+                "no_city" -> "Місто не вибрано"
+                "no_data" -> "Немає даних"
+                else -> "Немає даних про погоду"
+            }
+            else -> when (key) {
+                "no_city" -> "Город не выбран"
+                "no_data" -> "Нет данных"
+                else -> "Нет данных о погоде"
+            }
+        }
+    }
+
+    private val timeFmt: SimpleDateFormat
+        get() = SimpleDateFormat("HH:mm", locale()).apply {
+            timeZone = TimeZone.getDefault()
+        }
 
     private val tick = object : Runnable {
         override fun run() {
@@ -73,23 +128,25 @@ class OverlayService : Service() {
     private fun getDateText(): String {
         val p = Prefs.get(this)
         val format = p.getInt(Prefs.DATE_FORMAT, 1)
+        val loc = locale()
 
         val pattern = when (format) {
             0 -> "dd.MM.yyyy"
             1 -> "d MMMM yyyy"
             2 -> "EEEE, d MMMM"
-            3 -> "EEEE, d MMMM yyyy 'г.'"
+            3 -> if (language() == "ru") {
+                "EEEE, d MMMM yyyy 'г.'"
+            } else {
+                "EEEE, d MMMM yyyy"
+            }
             4 -> "dd-MM-yyyy"
             else -> "d MMMM yyyy"
         }
 
-        return SimpleDateFormat(
-            pattern,
-            Locale("ru", "RU")
-        ).apply {
-            timeZone = TimeZone.getTimeZone("Europe/Moscow")
+        return SimpleDateFormat(pattern, loc).apply {
+            timeZone = TimeZone.getDefault()
         }.format(Date()).replaceFirstChar {
-            it.uppercase(Locale("ru", "RU"))
+            if (it.isLowerCase()) it.titlecase(loc) else it.toString()
         }
     }
 
@@ -136,7 +193,7 @@ class OverlayService : Service() {
         }
 
         if (p.getBoolean(Prefs.WEATHER, true)) {
-            val cityLabel = if (city.isNotBlank()) city else "Город не выбран"
+            val cityLabel = if (city.isNotBlank()) city else message("no_city")
 
             row.addView(
                 makeText(
@@ -203,7 +260,7 @@ class OverlayService : Service() {
                 val city = p.getString(Prefs.CITY, "")?.trim().orEmpty()
 
                 if (city.isBlank()) {
-                    temperature = "нет города"
+                    temperature = message("no_city")
                     handler.post { render() }
                     return@thread
                 }
@@ -234,13 +291,13 @@ class OverlayService : Service() {
                 temperature = if (value != null) {
                     String.format(Locale.US, "%.0f°C", value)
                 } else {
-                    "нет данных"
+                    message("no_data")
                 }
 
                 handler.post { render() }
 
             } catch (_: Exception) {
-                temperature = "нет данных"
+                temperature = message("no_data")
                 handler.post { render() }
             }
         }
@@ -251,7 +308,7 @@ class OverlayService : Service() {
     ): Pair<Double, Double>? {
         return try {
             @Suppress("DEPRECATION")
-            val addresses = Geocoder(this, Locale.getDefault())
+            val addresses = Geocoder(this, locale())
                 .getFromLocationName(city, 1)
 
             val address = addresses?.firstOrNull()
