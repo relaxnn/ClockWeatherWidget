@@ -1,4 +1,5 @@
 
+
 package ru.kstovo.clockwidget
 
 import android.app.Service
@@ -25,6 +26,7 @@ import java.util.TimeZone
 import kotlin.concurrent.thread
 
 class OverlayService : Service() {
+
     private lateinit var wm: WindowManager
     private var overlay: LinearLayout? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -33,10 +35,6 @@ class OverlayService : Service() {
     private var temperature = "…"
 
     private val timeFmt = SimpleDateFormat("HH:mm", Locale("ru", "RU")).apply {
-        timeZone = TimeZone.getTimeZone("Europe/Moscow")
-    }
-
-    private val dateFmt = SimpleDateFormat("d MMMM yyyy", Locale("ru", "RU")).apply {
         timeZone = TimeZone.getTimeZone("Europe/Moscow")
     }
 
@@ -62,17 +60,46 @@ class OverlayService : Service() {
         handler.post(weatherTick)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int
+    ): Int {
         render()
         fetchWeather()
         return START_STICKY
+    }
+
+    private fun getDateText(): String {
+        val p = Prefs.get(this)
+        val format = p.getInt(Prefs.DATE_FORMAT, 1)
+
+        val pattern = when (format) {
+            0 -> "dd.MM.yyyy"
+            1 -> "d MMMM yyyy"
+            2 -> "EEEE, d MMMM"
+            3 -> "EEEE, d MMMM yyyy 'г.'"
+            4 -> "dd-MM-yyyy"
+            else -> "d MMMM yyyy"
+        }
+
+        return SimpleDateFormat(
+            pattern,
+            Locale("ru", "RU")
+        ).apply {
+            timeZone = TimeZone.getTimeZone("Europe/Moscow")
+        }.format(Date()).replaceFirstChar {
+            it.uppercase(Locale("ru", "RU"))
+        }
     }
 
     private fun render() {
         if (!::wm.isInitialized) return
 
         overlay?.let {
-            try { wm.removeView(it) } catch (_: Exception) {}
+            try {
+                wm.removeView(it)
+            } catch (_: Exception) {}
         }
         overlay = null
 
@@ -88,30 +115,44 @@ class OverlayService : Service() {
         val size = p.getInt(Prefs.SIZE, 28).toFloat()
 
         if (p.getBoolean(Prefs.CLOCK, true)) {
-            row.addView(makeText(
-                timeFmt.format(Date()), size,
-                p.getInt(Prefs.CLOCK_COLOR, Prefs.defaultClockColor)
-            ))
+            row.addView(
+                makeText(
+                    timeFmt.format(Date()),
+                    size,
+                    p.getInt(Prefs.CLOCK_COLOR, Prefs.defaultClockColor)
+                )
+            )
         }
 
         if (p.getBoolean(Prefs.DATE, true)) {
-            row.addView(makeText(
-                dateFmt.format(Date()), size,
-                p.getInt(Prefs.DATE_COLOR, Prefs.defaultDateColor), 10
-            ))
+            row.addView(
+                makeText(
+                    getDateText(),
+                    size,
+                    p.getInt(Prefs.DATE_COLOR, Prefs.defaultDateColor),
+                    10
+                )
+            )
         }
 
         if (p.getBoolean(Prefs.WEATHER, true)) {
             val cityLabel = if (city.isNotBlank()) city else "Город не выбран"
-            row.addView(makeText(
-                "$cityLabel  $temperature", size,
-                p.getInt(Prefs.WEATHER_COLOR, Prefs.defaultWeatherColor), 10
-            ))
+
+            row.addView(
+                makeText(
+                    "$cityLabel  $temperature",
+                    size,
+                    p.getInt(Prefs.WEATHER_COLOR, Prefs.defaultWeatherColor),
+                    10
+                )
+            )
         }
 
-        val type = if (Build.VERSION.SDK_INT >= 26)
+        val type = if (Build.VERSION.SDK_INT >= 26) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        else WindowManager.LayoutParams.TYPE_PHONE
+        } else {
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
 
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -170,7 +211,6 @@ class OverlayService : Service() {
                 var lat = p.getString(Prefs.CITY_LAT, "")?.toDoubleOrNull()
                 var lon = p.getString(Prefs.CITY_LON, "")?.toDoubleOrNull()
 
-                // Если координат нет, ищем их по названию города.
                 if (lat == null || lon == null) {
                     val coordinates = findCityCoordinates(city)
 
@@ -206,13 +246,16 @@ class OverlayService : Service() {
         }
     }
 
-    private fun findCityCoordinates(city: String): Pair<Double, Double>? {
+    private fun findCityCoordinates(
+        city: String
+    ): Pair<Double, Double>? {
         return try {
             @Suppress("DEPRECATION")
             val addresses = Geocoder(this, Locale.getDefault())
                 .getFromLocationName(city, 1)
 
             val address = addresses?.firstOrNull()
+
             if (address != null) {
                 Pair(address.latitude, address.longitude)
             } else {
@@ -223,7 +266,10 @@ class OverlayService : Service() {
         }
     }
 
-    private fun fetchOpenMeteo(lat: Double, lon: Double): Double? {
+    private fun fetchOpenMeteo(
+        lat: Double,
+        lon: Double
+    ): Double? {
         return try {
             val address =
                 "https://api.open-meteo.com/v1/forecast" +
@@ -248,7 +294,9 @@ class OverlayService : Service() {
             )
 
             val json = JSONObject(body)
-            val current = json.getJSONArray("current_condition").getJSONObject(0)
+            val current = json.getJSONArray("current_condition")
+                .getJSONObject(0)
+
             current.getString("temp_C").toDoubleOrNull()
 
         } catch (_: Exception) {
@@ -270,7 +318,9 @@ class OverlayService : Service() {
 
         return try {
             if (connection.responseCode !in 200..299) {
-                throw IllegalStateException("HTTP ${connection.responseCode}")
+                throw IllegalStateException(
+                    "HTTP ${connection.responseCode}"
+                )
             }
 
             connection.inputStream.bufferedReader(Charsets.UTF_8).use {
@@ -285,7 +335,9 @@ class OverlayService : Service() {
         handler.removeCallbacksAndMessages(null)
 
         overlay?.let {
-            try { wm.removeView(it) } catch (_: Exception) {}
+            try {
+                wm.removeView(it)
+            } catch (_: Exception) {}
         }
 
         overlay = null
