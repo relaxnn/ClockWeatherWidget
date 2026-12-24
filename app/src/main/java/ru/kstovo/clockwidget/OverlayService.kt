@@ -1,6 +1,4 @@
 
-
-
 package ru.kstovo.clockwidget
 
 import android.app.Notification
@@ -8,7 +6,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Build
@@ -156,16 +153,7 @@ class OverlayService : Service() {
         startId: Int
     ): Int {
         val notification = createServiceNotification()
-
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(
-                notificationId,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
-        } else {
-            startForeground(notificationId, notification)
-        }
+        startForeground(notificationId, notification)
 
         render()
         fetchWeather()
