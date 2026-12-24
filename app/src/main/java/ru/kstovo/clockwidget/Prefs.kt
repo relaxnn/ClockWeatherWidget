@@ -15,6 +15,7 @@ object Prefs {
     const val POSITION = "position"
     const val CLOCK_COLOR = "clock_color"
     const val DATE_COLOR = "date_color"
+    const val DATE_FORMAT = "date_format"
     const val WEATHER_COLOR = "weather_color"
 
     const val CITY = "weather_city"
