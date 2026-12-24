@@ -3,8 +3,12 @@
 
 package ru.kstovo.clockwidget
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Build
@@ -32,8 +36,39 @@ class OverlayService : Service() {
     private var overlay: LinearLayout? = null
     private val handler = Handler(Looper.getMainLooper())
 
+    private val channelId = "clock_weather_service"
+    private val notificationId = 1001
+
     @Volatile
     private var temperature = "…"
+
+    private fun createServiceNotification(): Notification {
+        val manager =
+            getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                channelId,
+                "Часы и погода",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            manager.createNotificationChannel(channel)
+        }
+
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, channelId)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+
+        return builder
+            .setContentTitle("Часы и погода")
+            .setContentText("Виджет часов и погоды работает")
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setOngoing(true)
+            .build()
+    }
 
     private fun language(): String =
         Prefs.get(this).getString(Prefs.LANGUAGE, "ru") ?: "ru"
@@ -120,6 +155,18 @@ class OverlayService : Service() {
         flags: Int,
         startId: Int
     ): Int {
+        val notification = createServiceNotification()
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(
+                notificationId,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(notificationId, notification)
+        }
+
         render()
         fetchWeather()
         return START_STICKY
